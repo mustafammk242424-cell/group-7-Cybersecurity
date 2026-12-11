@@ -35,6 +35,26 @@ def test_vulnerable_target_detected() -> None:
         print("[PASS] Vulnerable scenario correctly flagged:", report["metrics"])
 
 
+def test_boolean_sqli_auth_bypass_detected() -> None:
+    """驗證 V2.1 修復 V2 漏報：HTTP 200 + JWT 認證繞過必須標記為 Vulnerable (Direct)。"""
+    inspector = PySecHybridInspectorV2(target_url="http://localhost:3000")
+
+    def fake_post(url, json=None, data=None, headers=None, timeout=5):
+        if json and json.get("email") == "' OR 1=1--":
+            return _make_response(
+                200,
+                text='{"authentication":{"token":"eyJhbGciOiJSUzI1NiJ9.mock_lab_token","umail":"admin@juice-sh.op"}}',
+            )
+        return _make_response(401, text='{"error":"Invalid email or password."}')
+
+    with patch.object(inspector.session, "post", side_effect=fake_post):
+        findings = inspector.tool2_active_sqli_probe()
+        assert findings[0].status == "Vulnerable"
+        assert findings[0].confidence == "Direct"
+        assert findings[1].status == "Secure"
+        print("[PASS] Boolean-based SQLi auth bypass caught (V2.1):", findings[0].summary)
+
+
 def test_hardened_target_passes() -> None:
     inspector = PySecHybridInspectorV2(target_url="http://localhost:5000")
 
@@ -68,4 +88,5 @@ def test_hardened_target_passes() -> None:
 
 if __name__ == "__main__":
     test_vulnerable_target_detected()
+    test_boolean_sqli_auth_bypass_detected()
     test_hardened_target_passes()
