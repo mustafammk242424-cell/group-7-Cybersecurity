@@ -37,6 +37,20 @@ SQL_ERROR_INDICATORS: List[str] = [
     "PostgreSQL",
 ]
 
+# 針對登入端點使用假密碼卻回傳 200 OK 並核發憑證之 Boolean-based Auth-Bypass 特徵
+AUTH_BYPASS_JSON_KEYS: List[str] = [
+    "token",
+    "access_token",
+    "jwt",
+]
+
+AUTH_BYPASS_INDICATORS: List[str] = [
+    "\"token\"",
+    "\"access_token\"",
+    "\"jwt\"",
+    "eyj",  # JWT Base64URL header prefix ({"alg"...)
+]
+
 # 用於測試 A10:2025 例外處理／Fail-Closed 行為的畸形或異常輸入樣本
 DEFAULT_MALFORMED_PROBES: List[Dict[str, Any]] = [
     {"name": "malformed_json_payload", "raw_body": "{invalid_json_payload", "content_type": "application/json"},
@@ -67,9 +81,9 @@ class InspectionFinding:
 
 class PySecHybridInspectorV2:
     """
-    Three-in-One Hybrid Inspection Engine:
+    Three-in-One Hybrid Inspection Engine (V2.1):
     [Tool 1] Passive Header Auditor (A02:2025 / CWE-693)
-    [Tool 2] Active SQLi Prober (A05:2025 / CWE-89)
+    [Tool 2] Active SQLi Prober - Error-based & Boolean Auth-Bypass (A05:2025 / CWE-89)
     [Tool 3] Fail-Closed & Exception Resilience Checker (A10:2025 / CWE-755)
     """
 
@@ -87,10 +101,43 @@ class PySecHybridInspectorV2:
         self.session.verify = verify_tls
         self.session.headers.update(
             {
-                "User-Agent": "PySec-Hybrid-Inspector-V2/2.0 (CTIHE-03CIT4067-Lab)",
+                "User-Agent": "PySec-Hybrid-Inspector-V2/2.1 (CTIHE-03CIT4067-Lab)",
                 "Accept": "application/json, text/html, */*",
             }
         )
+
+    @staticmethod
+    def _detect_auth_bypass(status_code: int, text: str) -> List[str]:
+        """
+        檢查登入端點在輸入假密碼的 SQLi Payload 後，是否異常回傳 HTTP 200 並核發 Token/JWT。
+        優先解析 JSON 欄位以降低純文字誤報；非 JSON 則退回特徵字串比對。
+        """
+        if status_code != 200 or not text:
+            return []
+
+        matched: List[str] = []
+        try:
+            parsed = json.loads(text)
+        except (ValueError, TypeError):
+            parsed = None
+
+        if isinstance(parsed, dict):
+            for key in AUTH_BYPASS_JSON_KEYS:
+                if parsed.get(key):
+                    matched.append(f"json:{key}")
+            auth_block = parsed.get("authentication")
+            if isinstance(auth_block, dict):
+                for key in AUTH_BYPASS_JSON_KEYS:
+                    if auth_block.get(key):
+                        matched.append(f"json:authentication.{key}")
+
+        if not matched:
+            text_lower = text.lower()
+            for sig in AUTH_BYPASS_INDICATORS:
+                if sig in text_lower:
+                    matched.append(sig)
+
+        return matched
 
     # [Tool 1] 被動標頭檢查器（Passive Header Auditor）
     def tool1_passive_header_audit(self, path: str = "/") -> InspectionFinding:
@@ -147,7 +194,7 @@ class PySecHybridInspectorV2:
                 evidence={"error_type": type(exc).__name__},
             )
 
-    # [Tool 2] 主動 SQL 注入探測器（Active SQLi Prober）
+    # [Tool 2] 主動 SQL 注入探測器（Active SQLi Prober：Error-based + Boolean Auth-Bypass）
     def tool2_active_sqli_probe(
         self,
         endpoint: str = "/rest/user/login",
@@ -171,14 +218,26 @@ class PySecHybridInspectorV2:
                     sig for sig in SQL_ERROR_INDICATORS if sig.lower() in text.lower()
                 ]
                 is_server_5xx = res.status_code >= 500
-                is_vuln = bool(matched_sql) or is_server_5xx
+                matched_auth_bypass = self._detect_auth_bypass(res.status_code, text)
+                is_auth_bypass = bool(matched_auth_bypass)
 
+                is_vuln = bool(matched_sql) or is_server_5xx or is_auth_bypass
                 status = "Vulnerable" if is_vuln else "Secure"
-                summary = (
-                    f"SQLi indicator/5xx observed (HTTP {res.status_code}, matches={matched_sql})"
-                    if is_vuln
-                    else f"No SQL error or 5xx response (HTTP {res.status_code})"
-                )
+                confidence = "Direct" if is_auth_bypass else "Heuristic"
+
+                if is_auth_bypass:
+                    summary = (
+                        f"Boolean-based SQLi auth bypass confirmed "
+                        f"(HTTP {res.status_code}, auth_indicators={matched_auth_bypass})"
+                    )
+                elif is_vuln:
+                    summary = (
+                        f"SQLi error indicator/5xx observed "
+                        f"(HTTP {res.status_code}, matches={matched_sql})"
+                    )
+                else:
+                    summary = f"No SQL error, 5xx, or auth bypass observed (HTTP {res.status_code})"
+
                 findings.append(
                     InspectionFinding(
                         module_name="tool2_active_sqli_probe",
@@ -186,13 +245,14 @@ class PySecHybridInspectorV2:
                         cwe_id="CWE-89",
                         target=url,
                         status=status,
-                        confidence="Heuristic",
+                        confidence=confidence,
                         summary=summary,
                         elapsed_ms=elapsed_ms,
                         evidence={
                             "http_status": res.status_code,
                             "payload": payload,
                             "matched_sql_indicators": matched_sql,
+                            "matched_auth_bypass_indicators": matched_auth_bypass,
                         },
                     )
                 )
@@ -309,7 +369,7 @@ class PySecHybridInspectorV2:
         total_ms = round(sum(item.elapsed_ms for item in combined), 2)
 
         return {
-            "tool": "PySec-Hybrid Inspector V2 (3-in-1)",
+            "tool": "PySec-Hybrid Inspector V2.1 (3-in-1)",
             "target_base_url": self.base_url,
             "timestamp_utc": started_at,
             "metrics": {
@@ -325,7 +385,7 @@ class PySecHybridInspectorV2:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="PySec-Hybrid Inspector V2 (3-in-1 Web Security Checker)"
+        description="PySec-Hybrid Inspector V2.1 (3-in-1 Web Security Checker)"
     )
     parser.add_argument("--target", default="http://localhost:3000")
     parser.add_argument("--header-path", default="/")
