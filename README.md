@@ -1,30 +1,33 @@
-# [03CIT4067] Cybersecurity Project - Group 7
+# [03CIT4067] Cybersecurity Project — Group 7 (Topic 15)
 
-## 🛡️ Project Overview
-**Design and Implementation of a Web Application Security Risk Detection and Remediation Demonstration System Based on OWASP Top 10.**
+## Project Overview
+**Design and Implementation of a Web Application Security Risk Detection and Remediation Demonstration System Based on OWASP Top 10**
 
-This repository documents Group 7's deliverables, lab evidence, and hybrid inspection tooling (**PySec-Hybrid Inspector V2**) for the `03CIT4067` Cybersecurity Project (Topic 15), covering OWASP Top 10 risk verification and remediation validation in isolated lab environments.
+This repository archives Group 7's Term 1 deliverables, bi-weekly meeting records (Weeks 5–13), empirical Kali Linux benchmark evidence, custom Flask remediation middleware, and the 3-in-1 hybrid inspection engine (**PySec-Hybrid Inspector V2.1**) aligned strictly with **OWASP Top 10: 2025** (`A01:2025`, `A02:2025`, `A05:2025`, and `A10:2025`).
 
-## 💻 Core Technologies
-- **Backend:** Python Flask (Custom Modules & Remediation Middleware)
-- **Inspection Engine:** Python (`PySec-Hybrid Inspector V2` — Passive Header Audit, Active SQLi Probe, Fail-Closed Resilience Check)
-- **Target Application:** OWASP Juice Shop & Local Flask Hardened Endpoints
-- **Environment:** Docker Deployment & Isolated VirtualBox / Local Lab (`127.0.0.1`)
+> **Lab Isolation Notice:** All vulnerability probing and remediation tests are strictly executed within isolated local Docker containers (`127.0.0.1:3000`) and local Kali Linux VM environments (`127.0.0.1:5000`).
 
-## 👥 Team Members
-- **Max Wong** (Team Leader)
-- **Muhammad Mustafa Khan**
-- **Zou Tao**
+## Core Stack & Components
+- **Target Application:** OWASP Juice Shop (Docker container, `http://127.0.0.1:3000`)
+- **Remediation Middleware:** `flask_remediation_mw.py` — enforces `A02:2025` security headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, restricted CORS) and `A10:2025` deterministic Fail-Closed `HTTP 503` responses with structured `AUTH_FAIL_CLOSED` JSON audit logging (`http://127.0.0.1:5000`).
+- **3-in-1 Inspection Engine:** `pysec_hybrid_inspector_v2.py` (V2.1) — combines Tool 1 Passive Security Header Audit (`A02:2025`), Tool 2 Active SQLi Prober with Error-based and Boolean-based Auth-Bypass detection (`A05:2025`), and Tool 3 Fail-Closed Resilience Checker (`A10:2025`).
+- **Benchmarking Tools Evaluated:** OWASP ZAP 2.17.0, Nikto v2.6.0, and Burp Suite Community Edition v2026.3.2.
 
-## 📂 Folder Structure & Rename History
+## Team Members & Supervisor
+- **Supervisor:** Dr. LIAM XU (CTIHE Institute of Higher Education)
+- **Team Leader:** WONG Lai Man (Max) — Student ID: 24810493
+- **Team Members:** KHAN Muhammad Mustafa, ZOU Tao
 
-### Current Repository Structure
-- `3-in-1-Inspection-Tool-and-Results/` — **PySec-Hybrid Inspector V2** source code, unit/self-check script, and Before/After execution reports (`.json` and `.txt`) for OWASP Juice Shop (`:3000`) and Flask hardened target (`:5000`).
-- `Week5~Week7/` — Renamed from the legacy `CyberProject/` folder; contains earlier phase reports, weekly progress files, reference notes, and supporting screenshots (`Chapter5_Images/`, `Python/`, etc.).
-- `[03CIT4067]_Week_9_Progress_Update_&_Phase_3_Deliverables_Group_7.../` — Week 9 progress and Phase 3 related deliverables.
-- `[03CIT4067]_Week_11_Progress_Update_&_Phase_2_Deliverables_Group_7.../` — Week 11 progress and Phase 2 related deliverables.
+## Repository Structure
+- `3-in-1-Inspection-Tool-and-Results/` — `pysec_hybrid_inspector_v2.py` (V2.1), `flask_remediation_mw.py`, `test_inspector_self_check.py`, and initial V2 Kali Linux empirical reports (`.json` and `.txt`) for Port 3000 and Port 5000.
+- `AS_7/` — Assignment 03 deliverables (`AS_7_Proposal.pdf`, `AS_7_Slides.pptx`, `AS_7_GenAIForm.pdf`).
+- `[03CIT4067]_Week_5_Progress_Update_&_Phase_1_Deliverables_Group_7_Topic15/` — Meeting #1 ISO-named agenda/minutes (`2026-10-06`), Report #1, and Appendix A.
+- `[03CIT4067]_Week_7_Progress_Update_&_Phase_2_Deliverables_Group_7_Topic15/` — Meeting #2 ISO-named agenda/minutes (`2026-10-20`), Report #2, Phase 2 Complete Report, Appendix C, and Chapter 5 evidence captures.
+- `[03CIT4067]_Week_9_Progress_Update_&_Phase_3_Deliverables_Group_7_Topic15/` — Meeting #3 ISO-named agenda/minutes (`2026-11-03`), Report #3, baseline ZAP scan, and architectural diagrams.
+- `[03CIT4067]_Week_11_Progress_Update_&_Phase_2_Deliverables_Group_7_Topic15/` — Meeting #4 ISO-named agenda/minutes (`2026-11-17`), Report #4, Architecture Design Rationale, and Week 11 ZAP 2.17.0 verification log.
+- `[03CIT4067]_Week_13_Progress_Update_&_Phase_2_Deliverables_Group_7_Topic15/` — Meeting #5 ISO-named agenda/minutes (`2026-12-01`), Report #5, and Kali Linux 3-tool benchmark & Flask `AUTH_FAIL_CLOSED` audit evidence (`Burp/`, `Flask_Middleware/`, `Nikto/`, `ZAP/`).
 
-### Naming & Migration Summary (Renames)
-- **`CyberProject/` → `Week5~Week7/`**: Renamed the existing folder to reflect historical Week 5–7 materials and keep legacy deliverables separated from the consolidated 3-in-1 testing artifacts.
-- **Added `3-in-1-Inspection-Tool-and-Results/`**: Created a dedicated English-named directory at the repository root to store `pysec_hybrid_inspector_v2.py`, `test_inspector_self_check.py`, `kali_juiceshop_3000.json`, `kali_juiceshop_3000_report.txt`, `kali_flask_5000.json`, and `kali_flask_5000_report.txt` cleanly without spaces or encoding issues.
-- **Note on Legacy Reference (`[03CIT4067]_CyberProject/`)**: Earlier draft notes referenced `[03CIT4067]_CyberProject/`; in this repository, that legacy folder was renamed to `Week5~Week7/` while active 3-in-1 inspection artifacts reside in `3-in-1-Inspection-Tool-and-Results/`.
+## Privacy & Academic Integrity Policy
+In compliance with Meeting #5 Decision `D-5.2`, individual Working Journal reflections (D4: `WorkingJournal_<StudentID>_Reflection.pdf`) and unredacted personal contact screenshots are permanently excluded from this public repository and submitted exclusively via Blackboard.
+
+> **Working Journal Note:** The `WorkingJournal_7_Journal.pdf` archived under Week 9 is an early Term 1 draft; the consolidated final Term 1 Working Journal package (D1–D4 and GenAI Declaration Form) is submitted exclusively via Blackboard.
